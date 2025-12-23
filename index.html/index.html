@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ウチナータイム変換器 - 完全版</title>
+    <style>
+        :root {
+            --primary-blue: #00afcc;
+            --accent-red: #ff4b5c;
+            --sand-beige: #fdf5e6;
+            --ocean-dark: #007b8f;
+            --gold: #ffcc00;
+        }
+
+        body {
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', Meiryo, sans-serif;
+            background: linear-gradient(180deg, var(--primary-blue) 0%, #fff 100%);
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .dashboard {
+            background: white;
+            width: 100%;
+            max-width: 550px;
+            border-radius: 25px;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+            padding: 35px;
+            text-align: center;
+            border: 5px solid var(--primary-blue);
+            position: relative;
+        }
+
+        h1 { color: var(--ocean-dark); font-size: 1.8rem; margin-bottom: 5px; }
+        .subtitle { font-size: 0.9rem; color: #666; margin-bottom: 30px; }
+
+        .input-group {
+            background: var(--sand-beige);
+            padding: 25px;
+            border-radius: 20px;
+            margin-bottom: 25px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        label { display: block; font-weight: bold; margin-bottom: 10px; color: var(--ocean-dark); }
+        select, input { width: 90%; padding: 12px; border-radius: 10px; border: 2px solid #ddd; font-size: 1.1rem; margin-bottom: 20px; }
+
+        button {
+            background: var(--accent-red);
+            color: white;
+            border: none;
+            padding: 18px 40px;
+            font-size: 1.4rem;
+            font-weight: bold;
+            border-radius: 60px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 6px 0 #b33440;
+            width: 100%;
+        }
+
+        button:active { transform: translateY(4px); box-shadow: none; }
+
+        #result-area {
+            display: none;
+            margin-top: 35px;
+            border-top: 3px dashed var(--primary-blue);
+            padding-top: 25px;
+            animation: slideUp 0.6s ease-out;
+        }
+
+        .arrival-time { font-size: 3.5rem; font-weight: bold; color: var(--accent-red); margin: 10px 0; }
+        .excuse-box { font-style: italic; color: #444; background: #f9f9f9; padding: 20px; border-radius: 15px; border-left: 8px solid var(--primary-blue); font-size: 1.1rem; line-height: 1.6; }
+
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 25px; }
+        .stat-card { background: #fdfdfd; padding: 10px; border: 1px solid #eee; border-radius: 12px; }
+        .stat-label { font-size: 0.75rem; color: #888; display: block; }
+        .stat-value { font-weight: bold; color: var(--ocean-dark); font-size: 1.1rem; }
+        .severity-stars { color: var(--gold); letter-spacing: 2px; }
+
+        @keyframes slideUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="dashboard">
+    <h1>🌀 ウチナータイム変換器</h1>
+    <p class="subtitle">〜 今日の平和指数は何％？ 〜</p>
+
+    <div class="input-group">
+        <label>集まりのジャンル</label>
+        <select id="event-type">
+            <option value="45">🍺 模合・飲み会</option>
+            <option value="25">🍱 ランチ</option>
+            <option value="120">🏖️ ビーチパーティー</option>
+            <option value="180">🎤 結婚式</option>
+        </select>
+
+        <label>ナイチャーの約束時間</label>
+        <input type="time" id="base-time" value="19:00">
+    </div>
+
+    <button onclick="convertTime()">なんくるないさ〜！</button>
+
+    <div id="result-area">
+        <div style="font-weight: bold; color: var(--ocean-dark);">🌺 リアル到着予想時刻</div>
+        <div class="arrival-time" id="calc-time">--:--</div>
+        
+        <div style="margin: 20px 0;">
+            <div style="font-size: 0.75rem; color: #888;">【本日の言い訳】</div>
+            <div class="excuse-box" id="excuse"></div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <span class="stat-label">シュール度</span>
+                <span class="stat-value severity-stars" id="severity-stars"></span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">平和指数</span>
+                <span class="stat-value" id="peace-index">120%（安定）</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const excuseData = [
+        { text: "前を歩いていたヤンバルクイナに道を譲っていたら15分経っていた。", stars: 3 },
+        { text: "ハブとマングースが路上で話し合い（調停）をしていた。", stars: 4 },
+        { text: "島ぞうりの鼻緒が「今はまだ動くな」と言っている気がした。", stars: 2 },
+        { text: "カタカブイ（局地的豪雨）が自分の頭の上だけを追いかけてきた。", stars: 4 },
+        { text: "近所のヤギが脱走して、一緒に散歩する羽目になった。", stars: 3 },
+        { text: "国道58号線のアスファルトが、太陽の熱でマシュマロになっていた。", stars: 5 },
+        { text: "鏡の中の自分と、「どっちが先に家を出るか」でジャンケンをしていた。", stars: 5 },
+        { text: "キジムナーに鍵を隠されて、探し回っていた。", stars: 5 },
+        { text: "そもそも、今日という日は実在するのか？という哲学的な問いにぶつかった。", stars: 5 },
+        // ...（ここにお好きなだけ言い訳を追加できます）
+    ];
+
+    function convertTime() {
+        const timeInput = document.getElementById('base-time').value;
+        const delay = parseInt(document.getElementById('event-type').value);
+        if (!timeInput) return;
+
+        // 時間
+        let [hours, minutes] = timeInput.split(':').map(Number);
+        let totalMinutes = hours * 60 + minutes + delay;
+        let displayTime = String(Math.floor(totalMinutes / 60) % 24).padStart(2, '0') + ":" + String(totalMinutes % 60).padStart(2, '0');
+        document.getElementById('calc-time').innerText = displayTime + " 頃";
+
+        // 言い訳
+        const randomExcuse = excuseData[Math.floor(Math.random() * excuseData.length)];
+        document.getElementById('excuse').innerText = `「${randomExcuse.text}」`;
+        document.getElementById('severity-stars').innerText = '★'.repeat(randomExcuse.stars) + '☆'.repeat(5 - randomExcuse.stars);
+
+        // ★平和指数のランダム化
+        const peaceValue = Math.floor(Math.random() * 221) + 80; 
+        let peaceComment = peaceValue > 200 ? "（宇宙級）" : peaceValue > 150 ? "（ちむどんどん）" : peaceValue > 100 ? "（安定）" : "（やや緊張）";
+        document.getElementById('peace-index').innerText = `${peaceValue}% ${peaceComment}`;
+
+        document.getElementById('result-area').style.display = 'block';
+    }
+</script>
+</body>
+</html>
